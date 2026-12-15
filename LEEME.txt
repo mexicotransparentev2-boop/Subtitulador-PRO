@@ -1,0 +1,53 @@
+SUBTITULADOR PRO V2.3 - PAQUETE COMPLETO
+Windows 10/11 de 64 bits | Python 3.12 recomendado (3.11 también admitido)
+
+INSTALACIÓN EN UNA COMPUTADORA NUEVA
+1. Extrae el ZIP completo en una carpeta fija, por ejemplo Documentos\Subtitulador_PRO.
+2. Ejecuta INSTALAR.bat. Si falta Python, instala Python 3.12 de 64 bits desde python.org
+   con Tcl/Tk y Python Launcher; vuelve a ejecutar INSTALAR.bat. Se necesita internet.
+3. El instalador crea un entorno local, instala las dependencias (incluida la restricción
+   de PyAV de la reparación anterior) y comprueba lectura de audio, FFmpeg y Tkinter.
+4. Abre ABRIR.bat o el acceso directo. El primer uso de cada modelo descarga sus archivos.
+   No requiere una API ni una cuota por minuto. Reserva varios GB de espacio libre.
+5. No es necesario instalar V1, V2 ni ningún parche por separado.
+
+FUNCIONES
+- Eliminación de silencios por volumen, con margen de voz configurable.
+- Transcripción local en español con Faster Whisper (tiny, base, small, medium, large-v3).
+- Guion original opcional: pega texto o carga TXT para comparar con la transcripción.
+- Revisión manual antes de exportar, correcciones aprendidas con tu autorización y diccionario.
+- Buscador de fuentes instaladas, nombres con su propia tipografía y muestra editable.
+- Negrita activable, mayúsculas/minúsculas/original, separación entre letras (-4 a +20)
+  y palabras (-12 a +45). Tamaño, posición, color y resaltado de palabra configurable.
+- Exportación MP4, SRT y ASS; los videos originales no se modifican.
+- Los ajustes se guardan en %LOCALAPPDATA%\SubtituladorPRO\config.json.
+- El diccionario se guarda en %LOCALAPPDATA%\SubtituladorPRO\correcciones.json.
+
+TRASLADAR TUS PREFERENCIAS DESDE LA PC ANTERIOR (OPCIONAL)
+1. En la PC anterior, abre el programa, pulsa Guardar ajustes y ciérralo.
+2. Extrae este mismo paquete en una carpeta separada en la PC anterior. No instales nada allí.
+3. Ejecuta EXPORTAR_AJUSTES.bat de esa carpeta; se creará la carpeta Mis_ajustes.
+4. Copia Mis_ajustes a la carpeta del programa en la computadora nueva, junto a ABRIR.bat.
+5. Con el programa cerrado, ejecuta IMPORTAR_AJUSTES.bat y confirma.
+   Si ya existían ajustes, se respaldan antes de reemplazarlos.
+6. Instala las fuentes que utilizabas desde sus fuentes oficiales (no se incluyen archivos de
+   tipografías). Se descargan los modelos de voz nuevamente en el primer uso, por defecto.
+   Los guiones, videos y resultados anteriores no se transfieren con estos dos archivos JSON.
+   No copies .venv de una computadora a otra.
+
+USO
+Agrega un video, selecciónalo, carga el guion si lo tienes, ajusta el estilo y pulsa
+PROCESAR VIDEOS. Revisa las palabras antes de aceptar la exportación. El guion debe
+corresponder a la narración; si difiere mucho, se mantiene el reconocimiento de voz.
+El aprendizaje guarda reglas de sustitución: no reentrena Whisper. Verifica nombres y cifras.
+La vista previa gráfica es aproximada. Los silencios se detectan por volumen, por lo que
+música de fondo puede impedir ciertos cortes. Si corta voz, ajusta umbral y margen.
+Los resultados se guardan en Subtitulados junto al original o en la carpeta elegida.
+
+SOLUCIÓN DE PROBLEMAS
+- Ejecuta DIAGNOSTICO.bat para comprobar bibliotecas y lectura de audio.
+- Registro de errores: %LOCALAPPDATA%\SubtituladorPRO\errores.log.
+- Para errores al abrir: ejecuta .venv\Scripts\python.exe subtitulador.py desde una terminal.
+- Si FFmpeg carece de filtros ASS y silencedetect, instala una compilación completa de
+  https://ffmpeg.org/download.html y configura IMAGEIO_FFMPEG_EXE con su ruta.
+- Este paquete usa archivos Python y BAT, no un EXE firmado ni un instalador sin internet.

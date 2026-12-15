@@ -1,0 +1,5 @@
+SUBTITULADOR PRO V2.3 - PORTABLE DE PRUEBA
+Extrae el ZIP completo. Ejecuta Subtitulador_PRO.exe. No borres _internal.
+El primer uso de cada modelo requiere internet. Los ajustes se guardan en LOCALAPPDATA.
+Prueba videos reales, editor, guion y exportacion en otras computadoras.
+No es una version final; revisa AVISO_DISTRIBUCION.txt.

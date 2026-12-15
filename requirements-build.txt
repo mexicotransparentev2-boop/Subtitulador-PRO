@@ -1,0 +1,5 @@
+faster-whisper==1.2.1
+ctranslate2==4.6.3
+av==18.1.1
+imageio-ffmpeg==0.8.2
+pyinstaller>=6,<7
