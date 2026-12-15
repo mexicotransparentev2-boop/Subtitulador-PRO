@@ -1,0 +1,61 @@
+name: Compilar Subtitulador PRO para Mac
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mac:
+    strategy:
+      fail-fast: false|
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+            python_arch: arm64
+            label: Apple-Silicon
+          - runner: macos-15-intel
+            arch: x86_64
+            python_arch: x64
+            label: Intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.10'
+          architecture: ${{ matrix.python_arch }}
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --only-binary=:all: -r requirements-build.txt onnxruntime==1.23.2
+          python -m pip check
+          python -c "import platform; assert platform.machine() == '${{ matrix.arch }}', platform.machine()"
+      - name: Verificar dependencias
+        run: python verificar.py
+      - name: Compilar aplicacion Mac
+        run: |
+          python -m PyInstaller --noconfirm --clean --onedir --windowed \
+            --name Subtitulador_PRO --paths . --target-arch '${{ matrix.arch }}' \
+            --osx-bundle-identifier com.subtituladorpro.app \
+            --collect-all faster_whisper --collect-all ctranslate2 \
+            --collect-all imageio_ffmpeg --collect-all av \
+            --collect-all onnxruntime --collect-all tokenizers \
+            --recursive-copy-metadata faster-whisper --copy-metadata imageio-ffmpeg \
+            arranque_mac.py
+      - name: Probar aplicacion empaquetada
+        run: |
+          dist/Subtitulador_PRO.app/Contents/MacOS/Subtitulador_PRO --self-test
+          codesign --verify --deep --strict dist/Subtitulador_PRO.app
+      - name: Crear ZIP de prueba conservando enlaces y permisos
+        run: |
+          mkdir -p release
+          ditto -c -k --keepParent dist/Subtitulador_PRO.app 'release/Subtitulador_PRO_Mac_${{ matrix.label }}.zip'
+          shasum -a 256 'release/Subtitulador_PRO_Mac_${{ matrix.label }}.zip' > 'release/Subtitulador_PRO_Mac_${{ matrix.label }}.zip.sha256'
+          python -m pip freeze > release/requirements-lock.txt
+          cp AVISO_DISTRIBUCION.txt release/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Subtitulador_PRO_Mac_${{ matrix.label }}_PRUEBA
+          path: release/*
+          if-no-files-found: error
+          retention-days: 14
