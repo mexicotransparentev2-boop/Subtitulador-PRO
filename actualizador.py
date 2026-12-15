@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 import zipfile
 from tkinter import messagebox, Menu
 
-VERSION = '2.4.0'
+VERSION = '2.4.1'
 REPO = 'mexicotransparentev2-boop/Subtitulador-PRO'
 ASSET = 'Subtitulador_PRO_Windows.zip'
 MANAGED = ('Subtitulador_PRO.exe', '_internal', 'VERSION.txt', 'LEEME_PORTABLE.txt', 'requirements-lock.txt', 'AVISO_DISTRIBUCION.txt')
