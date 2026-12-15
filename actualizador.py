@@ -180,7 +180,9 @@ class UpdateController:
     def check(self,manual):
         if self.busy: return
         if not self.portable():
-            if manual: messagebox.showinfo('Actualizaciones','El actualizador funciona en la versión EXE portable. Para el código fuente, actualiza los archivos de desarrollo.',parent=self.app)
+            if manual:
+                text = ('La instalación automática aún no está disponible en Mac. Consulta los lanzamientos del repositorio para nuevas versiones de macOS.' if sys.platform=='darwin' else 'El actualizador funciona en la versión EXE portable. Para el código fuente, actualiza los archivos de desarrollo.')
+                messagebox.showinfo('Actualizaciones',text,parent=self.app)
             return
         if not self.idle():
             if manual: messagebox.showinfo('Actualizaciones','Termina el procesamiento antes de buscar actualizaciones.',parent=self.app)

@@ -102,9 +102,9 @@ class Review(tk.Toplevel):
         self.finish([word for block in self.blocks for word in block])
     def play(self):
         try:
-            import os, subprocess
+            import os, subprocess, sys
             if os.name=='nt': os.startfile(str(self.media))
-            else: subprocess.Popen(['xdg-open',str(self.media)])
+            else: subprocess.Popen(['open' if sys.platform=='darwin' else 'xdg-open',str(self.media)])
         except OSError as e: messagebox.showerror('Video',str(e),parent=self)
     def cancel(self):
         if messagebox.askyesno('Cancelar','¿Cancelar el lote sin exportar este video?',parent=self): self.finish(None)

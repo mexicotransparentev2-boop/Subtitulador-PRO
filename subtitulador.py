@@ -1,4 +1,4 @@
-"""Interfaz gráfica para Windows. Ejecutar con ABRIR.bat."""
+"""Interfaz gráfica para Windows y macOS."""
 import json, os, queue, threading, traceback, sys
 from pathlib import Path
 from dataclasses import asdict
@@ -9,7 +9,7 @@ from revision import load_rules
 from editor_ui import text_dialog, dictionary_dialog, Review
 from actualizador import VERSION, UpdateController
 
-APPDIR=Path(os.environ.get('LOCALAPPDATA',str(Path.home())))/'SubtituladorPRO'
+APPDIR=(Path.home()/'Library'/'Application Support'/'SubtituladorPRO' if sys.platform=='darwin' else Path(os.environ.get('LOCALAPPDATA',str(Path.home())))/'SubtituladorPRO')
 APPDIR.mkdir(parents=True,exist_ok=True)
 CONFIG=APPDIR/'config.json'
 RULES=APPDIR/'correcciones.json'
@@ -174,6 +174,7 @@ class App(tk.Tk):
         self.geometry(f'{w}x{h}+{max(0,(sw-w)//2)}+{max(0,(sh-h-65)//2)}'); self.minsize(min(520,w),min(340,h))
         self.configure(bg='#101827'); self.files=[]; self.scripts={}; self.rules=load_rules(RULES); self.review_enabled=tk.BooleanVar(value=True); self.review_window=None; self.events=queue.Queue(); self.worker=None; self.stop=threading.Event(); self.output=tk.StringVar(value=''); self.lastdir=None
         defaults=asdict(Settings())
+        if sys.platform=='darwin': defaults['font']='Helvetica Neue'
         try:
             saved=json.loads(CONFIG.read_text(encoding='utf-8')); defaults.update({k:v for k,v in saved.items() if k in defaults})
         except (OSError,ValueError): pass
@@ -242,7 +243,9 @@ class App(tk.Tk):
             if widget is not self.content_canvas: return
             step=-1 if getattr(event,'delta',0)>0 or getattr(event,'num',0)==4 else 1
             self.content_canvas.yview_scroll(step*3,'units'); return 'break'
-        self.bind('<MouseWheel>',wheel,add='+'); self.bind('<Button-4>',wheel,add='+'); self.bind('<Button-5>',wheel,add='+')
+        self.bind('<MouseWheel>',wheel,add='+')
+        if sys.platform!='darwin':
+            self.bind('<Button-4>',wheel,add='+'); self.bind('<Button-5>',wheel,add='+')
         ttk.Label(left,text='01  /  Proyecto',style='Section.TLabel').pack(anchor='w')
         ttk.Label(left,text='Agrega los videos que quieres editar.',style='PanelMuted.TLabel').pack(anchor='w',pady=(2,7))
         buttons=ttk.Frame(left,style='Panel.TFrame'); buttons.pack(fill='x',pady=(0,5))
@@ -422,7 +425,7 @@ class App(tk.Tk):
         self.after(100,self.poll)
     def open_output(self):
         p=self.lastdir or self.output.get() or (str(Path(self.files[0]).parent/'Subtitulados') if self.files else '')
-        if p and Path(p).is_dir(): os.startfile(p) if os.name=='nt' else __import__('subprocess').Popen(['xdg-open',p])
+        if p and Path(p).is_dir(): os.startfile(p) if os.name=='nt' else __import__('subprocess').Popen(['open' if sys.platform=='darwin' else 'xdg-open',p])
         else: messagebox.showinfo('Carpeta','Todavía no hay carpeta de salida.')
     def close(self):
         if self.updater.installing:
