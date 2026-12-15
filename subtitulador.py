@@ -7,6 +7,7 @@ from tkinter import ttk, filedialog, messagebox, colorchooser, font as tkfont
 from motor import Engine, Settings, Cancelled, CASE_MODES, format_case
 from revision import load_rules
 from editor_ui import text_dialog, dictionary_dialog, Review
+from actualizador import VERSION, UpdateController
 
 APPDIR=Path(os.environ.get('LOCALAPPDATA',str(Path.home())))/'SubtituladorPRO'
 APPDIR.mkdir(parents=True,exist_ok=True)
@@ -167,7 +168,10 @@ class FontPicker(tk.Toplevel):
 
 class App(tk.Tk):
     def __init__(self):
-        super().__init__(); self.title('SUBTITULADOR PRO | V2.3'); self.geometry('1080x780'); self.minsize(860,650)
+        super().__init__(); self.title('SUBTITULADOR PRO | V'+VERSION)
+        sw,sh=self.winfo_screenwidth(),self.winfo_screenheight()
+        w,h=min(1080, max(300,sw-40)),min(780,max(280,sh-120))
+        self.geometry(f'{w}x{h}+{max(0,(sw-w)//2)}+{max(0,(sh-h-65)//2)}'); self.minsize(min(520,w),min(340,h))
         self.configure(bg='#111827'); self.files=[]; self.scripts={}; self.rules=load_rules(RULES); self.review_enabled=tk.BooleanVar(value=True); self.review_window=None; self.events=queue.Queue(); self.worker=None; self.stop=threading.Event(); self.output=tk.StringVar(value=''); self.lastdir=None
         defaults=asdict(Settings())
         try:
@@ -176,7 +180,35 @@ class App(tk.Tk):
         if defaults['case_mode'] not in CASE_MODES: defaults['case_mode']='Mayúsculas' if defaults['uppercase'] else 'Original'
         self.v={k:(tk.BooleanVar(value=v) if isinstance(v,bool) else tk.StringVar(value=str(v))) for k,v in defaults.items()}
         style=ttk.Style(self); style.theme_use('clam'); style.configure('TFrame',background='#111827'); style.configure('Panel.TFrame',background='#1f2937'); style.configure('TLabel',background='#111827',foreground='#e5e7eb',font=('Segoe UI',10)); style.configure('Panel.TLabel',background='#1f2937',foreground='#e5e7eb'); style.configure('TCheckbutton',background='#1f2937',foreground='#f3f4f6'); style.map('TCheckbutton',background=[('active','#1f2937')],foreground=[('active','#ffffff')]); style.configure('TButton',font=('Segoe UI',10),padding=7); style.configure('Accent.TButton',background='#facc15',foreground='#111827',font=('Segoe UI',11,'bold')); style.map('Accent.TButton',background=[('active','#fde047'),('disabled','#6b7280')]); style.configure('Horizontal.TProgressbar',background='#facc15',troughcolor='#374151')
-        outer=ttk.Frame(self,padding=15); outer.pack(fill='both',expand=True)
+        shell=ttk.Frame(self,padding=8); shell.pack(fill='both',expand=True)
+        # Reserve space for actions before the scrollable area can consume it.
+        footer=ttk.Frame(shell); footer.pack(side='bottom',fill='x')
+        viewport=ttk.Frame(shell); viewport.pack(side='top',fill='both',expand=True)
+        viewport.columnconfigure(0,weight=1); viewport.rowconfigure(0,weight=1)
+        self.content_canvas=tk.Canvas(viewport,bg='#111827',highlightthickness=0)
+        self.content_canvas.grid(row=0,column=0,sticky='nsew')
+        vs=ttk.Scrollbar(viewport,orient='vertical',command=self.content_canvas.yview); vs.grid(row=0,column=1,sticky='ns')
+        hs=ttk.Scrollbar(viewport,orient='horizontal',command=self.content_canvas.xview); hs.grid(row=1,column=0,sticky='ew')
+        self.content_canvas.configure(yscrollcommand=vs.set,xscrollcommand=hs.set)
+        outer=ttk.Frame(self.content_canvas,padding=8)
+        window=self.content_canvas.create_window(0,0,window=outer,anchor='nw')
+        def resize_content(_=None):
+            cw=max(self.content_canvas.winfo_width(),outer.winfo_reqwidth())
+            ch=max(self.content_canvas.winfo_height(),outer.winfo_reqheight())
+            self.content_canvas.itemconfigure(window,width=cw,height=ch)
+            self.content_canvas.configure(scrollregion=(0,0,cw,ch))
+        outer.bind('<Configure>',resize_content); self.content_canvas.bind('<Configure>',resize_content)
+        def wheel(event):
+            widget=event.widget
+            if widget.winfo_toplevel() is not self or isinstance(widget,(tk.Text,tk.Listbox,ttk.Combobox,ttk.Scrollbar)): return
+            # Only scroll over the content pane, not other dialogs or the fixed footer.
+            while widget is not self and widget is not self.content_canvas:
+                widget=widget.master
+            if widget is not self.content_canvas: return
+            delta=getattr(event,'delta',0)
+            step=-1 if delta>0 or getattr(event,'num',0)==4 else 1
+            self.content_canvas.yview_scroll(step*3,'units'); return 'break'
+        self.bind('<MouseWheel>',wheel,add='+'); self.bind('<Button-4>',wheel,add='+'); self.bind('<Button-5>',wheel,add='+')
         tk.Label(outer,text='SUBTITULADOR PRO',font=('Segoe UI',23,'bold'),fg='#facc15',bg='#111827').pack(anchor='w')
         ttk.Label(outer,text='Edición local • Cortes de silencios • Subtítulos por palabra • Exportación MP4').pack(anchor='w',pady=(0,12))
         body=ttk.Frame(outer); body.pack(fill='both',expand=True); body.columnconfigure(0,weight=1); body.columnconfigure(1,weight=1); body.rowconfigure(0,weight=1)
@@ -215,8 +247,13 @@ class App(tk.Tk):
         setting(10,'Silencio mínimo (seg.)','silence',['0.3','0.5','0.8','1.0','1.5','2.0']); setting(11,'Umbral de silencio (dB)','noise',['-45','-40','-35','-30','-25']); setting(12,'Margen de voz (seg.)','padding',['0.08','0.12','0.18','0.25']); setting(13,'Modelo de voz','model',['tiny','base','small','medium','large-v3']); setting(14,'Calidad MP4 (menor = mejor)','quality',['17','19','21','23'])
         ttk.Label(right,text='Small: equilibrio entre precisión y velocidad.\nBase: más rápido. Medium: más exigente.\nLos silencios se detectan por volumen; la música\nde fondo puede impedir algunos cortes.',style='Panel.TLabel',wraplength=340).grid(row=15,column=0,columnspan=2,sticky='w',pady=(7,3))
         for v in self.v.values(): v.trace_add('write',lambda *_:self.draw())
-        bottom=ttk.Frame(outer); bottom.pack(fill='x',pady=(10,0)); self.startbutton=ttk.Button(bottom,text='PROCESAR VIDEOS',style='Accent.TButton',command=self.start); self.startbutton.pack(side='left'); self.cancelbutton=ttk.Button(bottom,text='Cancelar',state='disabled',command=self.cancel); self.cancelbutton.pack(side='left',padx=5); ttk.Button(bottom,text='Guardar ajustes',command=self.save).pack(side='left'); ttk.Button(bottom,text='Abrir carpeta de salida',command=self.open_output).pack(side='right')
-        self.status=tk.StringVar(value='Listo para comenzar'); ttk.Label(outer,textvariable=self.status).pack(anchor='w',pady=(7,2)); self.bar=ttk.Progressbar(outer,maximum=100); self.bar.pack(fill='x'); self.log=tk.Text(outer,height=4,bg='#0b1220',fg='#cbd5e1',relief='flat',font=('Consolas',9),state='disabled'); self.log.pack(fill='x',pady=(5,0)); self.after(100,self.poll); self.protocol('WM_DELETE_WINDOW',self.close); self.draw()
+        bottom=ttk.Frame(footer); bottom.pack(fill='x',pady=(5,0)); bottom.columnconfigure(0,weight=1); bottom.columnconfigure(1,weight=1)
+        self.startbutton=ttk.Button(bottom,text='PROCESAR VIDEOS',style='Accent.TButton',command=self.start); self.startbutton.grid(row=0,column=0,sticky='ew',padx=(0,3),pady=2)
+        self.cancelbutton=ttk.Button(bottom,text='Cancelar',state='disabled',command=self.cancel); self.cancelbutton.grid(row=0,column=1,sticky='ew',pady=2)
+        ttk.Button(bottom,text='Guardar ajustes',command=self.save).grid(row=1,column=0,sticky='ew',padx=(0,3),pady=2)
+        ttk.Button(bottom,text='Abrir carpeta de salida',command=self.open_output).grid(row=1,column=1,sticky='ew',pady=2)
+        self.status=tk.StringVar(value='Listo para comenzar'); ttk.Label(footer,textvariable=self.status).pack(anchor='w',pady=(7,2)); self.bar=ttk.Progressbar(footer,maximum=100); self.bar.pack(fill='x'); self.log=tk.Text(footer,height=2,bg='#0b1220',fg='#cbd5e1',relief='flat',font=('Consolas',9),state='disabled'); self.log.pack(fill='x',pady=(5,0)); self.after(100,self.poll); self.protocol('WM_DELETE_WINDOW',self.close); self.draw()
+        self.updater=UpdateController(self, APPDIR)
     def pick_font(self):
         FontPicker(self,self.v['font'].get(),self.v['font'].set)
     def draw(self):
@@ -277,6 +314,7 @@ class App(tk.Tk):
         try: cfg=self.settings(); CONFIG.write_text(json.dumps(asdict(cfg),ensure_ascii=False,indent=2),encoding='utf-8'); self.status.set('Ajustes guardados') if not quiet else None; return cfg
         except (ValueError,OSError) as e: messagebox.showerror('Configuración',str(e)); return None
     def start(self):
+        if self.updater.installing: return
         if self.worker and self.worker.is_alive(): return
         if not self.files: messagebox.showinfo('Videos','Agrega al menos un video.'); return
         cfg=self.save(True)
@@ -334,6 +372,8 @@ class App(tk.Tk):
         if p and Path(p).is_dir(): os.startfile(p) if os.name=='nt' else __import__('subprocess').Popen(['xdg-open',p])
         else: messagebox.showinfo('Carpeta','Todavía no hay carpeta de salida.')
     def close(self):
+        if self.updater.installing:
+            messagebox.showinfo('Actualizaciones','La actualización está en proceso.',parent=self); return
         if self.worker and self.worker.is_alive():
             if not messagebox.askyesno('Salir','Hay un proceso activo. ¿Cancelar y cerrar cuando se detenga?'): return
             self.stop.set(); self.review_window.finish(None) if self.review_window else None; self.status.set('Cancelando…'); self.after(300,self.wait_close)
