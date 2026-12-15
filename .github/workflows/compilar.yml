@@ -39,10 +39,19 @@ jobs:
           Copy-Item LEEME_PORTABLE.txt dist/Subtitulador_PRO/
           python -m pip freeze | Out-File -Encoding utf8 dist/Subtitulador_PRO/requirements-lock.txt
           Copy-Item AVISO_DISTRIBUCION.txt dist/Subtitulador_PRO/
+      - name: Crear paquete de actualizacion
+        run: |
+          $version = python -c "from actualizador import VERSION; print(VERSION)"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Set-Content -Path dist/Subtitulador_PRO/VERSION.txt -Value $version -Encoding ascii
+          New-Item -ItemType Directory -Path release -Force | Out-Null
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [System.IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path dist/Subtitulador_PRO).Path, (Join-Path (Resolve-Path release).Path 'Subtitulador_PRO_Windows.zip'), [System.IO.Compression.CompressionLevel]::Optimal, $false)
+          Get-FileHash release/Subtitulador_PRO_Windows.zip -Algorithm SHA256
       - name: Guardar ZIP de prueba
         uses: actions/upload-artifact@v4
         with:
-          name: Subtitulador_PRO_V23_Portable_PRUEBA
-          path: dist/Subtitulador_PRO/
+          name: Subtitulador_PRO_Actualizable
+          path: release/Subtitulador_PRO_Windows.zip
           if-no-files-found: error
           retention-days: 14
